@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SmartFind – QR Lost &amp; Found</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --primary: #4f46e5;
+      --primary-dark: #3730a3;
+      --primary-soft: #eef2ff;
+      --bg: #f3f4f6;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --success: #059669;
+      --success-soft: #d1fae5;
+      --warn: #d97706;
+      --warn-soft: #fef3c7;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #e5e7eb; color: var(--text); min-height: 100vh; display: flex; justify-content: center; }
+    .app-shell { width: 100%; max-width: 480px; background: var(--bg); min-height: 100vh; position: relative; display: flex; flex-direction: column; box-shadow: 0 0 25px rgba(0,0,0,0.08); }
+    .hidden { display: none !important; }
+
+    .auth-wrap { padding: 28px 20px; flex: 1; display: flex; flex-direction: column; justify-content: center; background: linear-gradient(160deg, #eef2ff 0%, #ffffff 60%); }
+    .logo-circle { width: 76px; height: 76px; border-radius: 50%; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 34px; margin: 0 auto 14px; box-shadow: 0 8px 20px rgba(79,70,229,0.28); }
+    .auth-title { text-align: center; font-size: 28px; font-weight: 800; color: var(--primary-dark); }
+    .auth-sub { text-align: center; color: var(--muted); font-size: 14px; margin: 6px 0 22px; }
+
+    .card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 14px; border: 1px solid var(--border); box-shadow: 0 2px 6px rgba(0,0,0,0.03); }
+    .card h3 { font-size: 16px; margin-bottom: 10px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 10px 0 4px; }
+    input, select, textarea { width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 14px; background: #fff; outline: none; }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,0.12); }
+    textarea { resize: vertical; min-height: 70px; }
+
+    .btn { width: 100%; padding: 12px 14px; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: opacity .15s; }
+    .btn:active { opacity: 0.85; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-outline { background: #fff; color: var(--primary); border: 1.5px solid var(--primary); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-soft { background: var(--primary-soft); color: var(--primary-dark); }
+    .btn-sm { padding: 7px 11px; font-size: 12px; width: auto; border-radius: 8px; }
+    .mt-8 { margin-top: 8px; }
+    .mt-12 { margin-top: 12px; }
+
+    .topbar { background: var(--primary); color: #fff; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 20; }
+    .topbar-left { display: flex; align-items: center; gap: 8px; }
+    .topbar-title { font-size: 18px; font-weight: 700; }
+    .user-pill { background: rgba(255,255,255,0.18); color: #fff; border: none; padding: 6px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer; }
+
+    .main { flex: 1; padding: 14px 14px 86px; overflow-y: auto; }
+    .bottom-nav { position: fixed; bottom: 0; width: 100%; max-width: 480px; background: #fff; border-top: 1px solid var(--border); display: flex; z-index: 30; }
+    .nav-btn { flex: 1; background: none; border: none; padding: 9px 4px 10px; font-size: 11px; color: var(--muted); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; position: relative; }
+    .nav-btn.active { color: var(--primary); font-weight: 700; }
+    .nav-icon { font-size: 18px; }
+    .badge-dot { position: absolute; top: 5px; right: 24%; background: var(--danger); color: #fff; font-size: 10px; min-width: 16px; height: 16px; border-radius: 99px; display: flex; align-items: center; justify-content: center; padding: 0 4px; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .stat-box { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 10px 8px; text-align: center; }
+    .stat-num { font-size: 20px; font-weight: 800; color: var(--primary); }
+    .stat-lbl { font-size: 11px; color: var(--muted); }
+    .actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .action-tile { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 14px 10px; text-align: center; cursor: pointer; }
+    .action-tile:active { background: var(--primary-soft); }
+    .action-tile .ico { font-size: 24px; margin-bottom: 6px; }
+    .action-tile .lbl { font-size: 13px; font-weight: 700; color: var(--text); }
+
+    .tag-badge { display: inline-block; padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+    .b-safe { background: var(--success-soft); color: var(--success); }
+    .b-lost { background: var(--danger-soft); color: var(--danger); }
+    .b-found { background: var(--warn-soft); color: var(--warn); }
+    .b-ai { background: var(--primary-soft); color: var(--primary-dark); }
+
+    .item-row { border-bottom: 1px solid var(--border); padding: 12px 0; }
+    .item-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .row-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .item-title { font-weight: 700; font-size: 15px; }
+    .item-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .row-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+
+    .qr-box { background: #fff; border: 2px dashed var(--primary); border-radius: 16px; padding: 16px; text-align: center; margin-top: 12px; }
+    #qr-render { display: inline-block; padding: 10px; background: #fff; border-radius: 10px; }
+    #camera-box { width: 100%; border-radius: 12px; overflow: hidden; margin-top: 10px; background: #111; }
+
+    .seg-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+    .seg-btn { flex: 1; padding: 8px; border-radius: 10px; border: 1px solid var(--border); background: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .seg-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .toast { position: fixed; top: 68px; left: 50%; transform: translateX(-50%); background: #111827; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; z-index: 99; max-width: 90%; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,0.2); }
+    .ai-banner { background: linear-gradient(135deg, #eef2ff, #e0e7ff); border: 1px solid #c7d2fe; border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div id="toast" class="toast hidden"></div>
+
+    <div id="auth-view" class="auth-wrap">
+      <div class="logo-circle">🔍</div>
+      <div class="auth-title">SmartFind</div>
+      <div class="auth-sub">QR-Based Campus Lost &amp; Found + AI Smart Match</div>
+
+      <div class="card">
+        <h3>Student Login / Register</h3>
+        <label>Full Name</label>
+        <input id="auth-name" type="text" placeholder="e.g., Sahil Sharma" />
+        <label>College Email</label>
+        <input id="auth-email" type="email" placeholder="e.g., sahil.cse@college.edu" />
+        <label>Password</label>
+        <input id="auth-pass" type="password" placeholder="Enter password" />
+        <button class="btn btn-primary mt-12" onclick="loginManual()">Login / Create Account</button>
+        <button class="btn btn-soft mt-8" onclick="quickDemoLogin('Sahil', 'sahil.aiml@college.edu')">⚡ 1-Tap Demo Login (Sahil – CSE AI &amp; DS)</button>
+      </div>
+      <p style="text-align:center;font-size:12px;color:var(--muted);">Privacy-safe: Owner phone numbers are never shared publicly.</p>
+    </div>
+
+    <div id="app-view" class="hidden" style="display:flex;flex-direction:column;flex:1;">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span style="font-size:20px;">🔍</span>
+          <span class="topbar-title">SmartFind</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button class="user-pill" onclick="switchDemoUser()" title="Switch account for demo">👤 <span id="hdr-user">Sahil</span> ⇄</button>
+          <button class="user-pill" onclick="logout()">Exit</button>
+        </div>
+      </header>
+
+      <main class="main">
+        <section id="tab-home">
+          <div class="stats-grid">
+            <div class="stat-box"><div class="stat-num" id="st-items">0</div><div class="stat-lbl">My Items</div></div>
+            <div class="stat-box"><div class="stat-num" id="st-alerts">0</div><div class="stat-lbl">Found Alerts</div></div>
+            <div class="stat-box"><div class="stat-num" id="st-returned">0</div><div class="stat-lbl">Returned</div></div>
+          </div>
+
+          <div class="actions-grid">
+            <div class="action-tile" onclick="goTab('add')"><div class="ico">🏷️</div><div class="lbl">Add Item &amp; QR</div></div>
+            <div class="action-tile" onclick="goTab('scan')"><div class="ico">📷</div><div class="lbl">Scan QR Tag</div></div>
+            <div class="action-tile" onclick="goTab('board')"><div class="ico">🤖</div><div class="lbl">Lost &amp; Found AI</div></div>
+            <div class="action-tile" onclick="goTab('alerts')"><div class="ico">🔔</div><div class="lbl">Notifications</div></div>
+          </div>
+
+          <div class="card">
+            <div class="row-top">
+              <h3>My Registered QR Items</h3>
+              <button class="btn btn-soft btn-sm" onclick="resetDemoData()">Reset Demo</button>
+            </div>
+            <div id="my-items-list"></div>
+          </div>
+        </section>
+
+        <section id="tab-add" class="hidden">
+          <div class="card">
+            <h3>Register Personal Item</h3>
+            <label>Item Name *</label>
+            <input id="item-name" type="text" placeholder="e.g., College ID Card / Blue Bottle" />
+            <label>Category</label>
+            <select id="item-cat">
+              <option>College ID Card</option>
+              <option>Water Bottle</option>
+              <option>Wallet / Purse</option>
+              <option>Electronics / Charger</option>
+              <option>Keys</option>
+              <option>Bag / Books</option>
+              <option>Other</option>
+            </select>
+            <label>Safe Public Description *</label>
+            <textarea id="item-desc" placeholder="Describe color/brand without private info (e.g., Blue Milton 1L bottle with CSE sticker)"></textarea>
+            <label>Owner Verification Question (for safe handover)</label>
+            <input id="item-vq" type="text" placeholder="e.g., What is written on the back?" />
+            <label>Secret Answer (only shown to owner)</label>
+            <input id="item-va" type="text" placeholder="e.g., Roll No 24CS019" />
+            <button class="btn btn-primary mt-12" onclick="registerItem()">Generate Unique QR Tag</button>
+          </div>
+
+          <div id="qr-preview-card" class="qr-box hidden">
+            <h3 style="color:var(--primary-dark);">Unique SmartFind QR Tag</h3>
+            <p id="qr-item-label" style="font-size:13px;color:var(--muted);margin-bottom:10px;"></p>
+            <div id="qr-render"></div>
+            <p style="font-size:11px;color:var(--muted);margin-top:8px;">Print or stick this QR tag on your item. Personal phone/email stays hidden.</p>
+            <div class="row-actions" style="justify-content:center;margin-top:10px;">
+              <button class="btn btn-success btn-sm" onclick="downloadQR()">⬇ Download QR PNG</button>
+              <button class="btn btn-soft btn-sm" onclick="simulateScanCurrent()">▶ Test Scan This Tag</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-scan" class="hidden">
+          <div class="card">
+            <h3>Scan Found Item QR Code</h3>
+            <p style="font-size:12px;color:var(--muted);">Scan a tag using your camera, upload a QR image, or test with a Tag ID below.</p>
+            <div class="row-actions mt-8">
+              <button id="btn-cam-start" class="btn btn-primary btn-sm" onclick="startCamera()">📷 Start Camera</button>
+              <button id="btn-cam-stop" class="btn btn-danger btn-sm hidden" onclick="stopCamera()">⏹ Stop Camera</button>
+              <label class="btn btn-soft btn-sm" style="margin:0;">
+                🖼️ Upload QR Image
+                <input type="file" accept="image/*" class="hidden" onchange="scanQrImage(this)" />
+              </label>
+            </div>
+            <div id="camera-box"></div>
+
+            <label class="mt-12">Or Enter / Simulate Tag ID</label>
+            <div style="display:flex;gap:8px;">
+              <input id="manual-tag" type="text" placeholder="e.g., SF-101" />
+              <button class="btn btn-primary btn-sm" onclick="lookupTag(document.getElementById('manual-tag').value)">Find</button>
+            </div>
+            <div id="quick-demo-tags" class="row-actions mt-8"></div>
+          </div>
+
+          <div id="scan-result-card" class="card hidden"></div>
+        </section>
+
+        <section id="tab-board" class="hidden">
+          <div id="ai-matches-box" class="ai-banner hidden"></div>
+
+          <div class="card">
+            <h3>Report Un-tagged Lost / Found Item</h3>
+            <div class="seg-tabs">
+              <button id="rep-type-lost" class="seg-btn active" onclick="setReportType('Lost')">😟 I Lost Something</button>
+              <button id="rep-type-found" class="seg-btn" onclick="setReportType('Found')">🙋 I Found Something</button>
+            </div>
+            <label>Item Title *</label>
+            <input id="rep-title" type="text" placeholder="e.g., Black Casio Calculator fx-991" />
+            <label>Location &amp; Details *</label>
+            <textarea id="rep-desc" placeholder="Where and what does it look like? (AI uses these keywords to match!)"></textarea>
+            <button class="btn btn-primary mt-8" onclick="submitReport()">Post &amp; Run AI Match</button>
+          </div>
+
+          <div class="card">
+            <div class="row-top">
+              <h3>Campus Lost &amp; Found Feed</h3>
+            </div>
+            <div class="seg-tabs mt-8">
+              <button class="seg-btn active" onclick="filterBoard('All', this)">All</button>
+              <button class="seg-btn" onclick="filterBoard('Lost', this)">Lost</button>
+              <button class="seg-btn" onclick="filterBoard('Found', this)">Found</button>
+            </div>
+            <div id="board-list"></div>
+          </div>
+        </section>
+
+        <section id="tab-alerts" class="hidden">
+          <div class="card">
+            <h3>Owner Notifications &amp; Verification</h3>
+            <p style="font-size:12px;color:var(--muted);">Verify ownership before collecting your item.</p>
+            <div id="alerts-list" class="mt-8"></div>
+          </div>
+        </section>
+      </main>
+
+      <nav class="bottom-nav">
+        <button class="nav-btn active" data-tab="home" onclick="goTab('home')"><span class="nav-icon">🏠</span>Home</button>
+        <button class="nav-btn" data-tab="add" onclick="goTab('add')"><span class="nav-icon">🏷️</span>Add/QR</button>
+        <button class="nav-btn" data-tab="scan" onclick="goTab('scan')"><span class="nav-icon">📷</span>Scan</button>
+        <button class="nav-btn" data-tab="board" onclick="goTab('board')"><span class="nav-icon">🤖</span>Board</button>
+        <button class="nav-btn" data-tab="alerts" onclick="goTab('alerts')">
+          <span class="nav-icon">🔔</span>Alerts
+          <span id="nav-badge" class="badge-dot hidden">0</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <script>
+    const STORE_KEY = 'smartfind_db_v1';
+    let currentUser = null;
+    let activeQrItem = null;
+    let reportType = 'Lost';
+    let boardFilter = 'All';
+    let html5Qr = null;
+    let isScanning = false;
+
+    const DEFAULT_DB = {
+      items: [
+        {
+          id: 'SF-101', name: 'College ID Card', category: 'College ID Card',
+          desc: 'CSE (AI & DS) lanyard, blue holder with student photo',
+          ownerName: 'Sahil', ownerEmail: 'sahil.aiml@college.edu',
+          vq: 'What is the last 3 digits of Roll No?', va: '019', status: 'Safe'
+        },
+        {
+          id: 'SF-102', name: 'Blue 1L Water Bottle', category: 'Water Bottle',
+          desc: 'Metallic blue Milton bottle with white AI club sticker',
+          ownerName: 'Sahil', ownerEmail: 'sahil.aiml@college.edu',
+          vq: 'Which sticker is on the cap?', va: 'Python logo', status: 'Lost'
+        }
+      ],
+      alerts: [],
+      reports: [
+        { id: 'R-1', type: 'Lost', title: 'Black Casio Scientific Calculator', desc: 'Lost near Data Structures Lab Room 302, has minor scratch on cover', user: 'Sahil', time: 'Today, 10:15 AM' },
+        { id: 'R-2', type: 'Found', title: 'Casio fx-991 Calculator Black', desc: 'Found outside Room 302 CSE Lab bench, handed to lab assistant', user: 'Ananya', time: 'Today, 11:05 AM' }
+      ]
+    };
+
+    let memFallback = null;
+    function loadDB() {
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (raw) return JSON.parse(raw);
+        localStorage.setItem(STORE_KEY, JSON.stringify(DEFAULT_DB));
+        return JSON.parse(JSON.stringify(DEFAULT_DB));
+      } catch (e) {
+        if (!memFallback) memFallback = JSON.parse(JSON.stringify(DEFAULT_DB));
+        return memFallback;
+      }
+    }
+    function saveDB(db) {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch (e) { memFallback = db; }
+    }
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function maskName(name) {
+      if (!name || name.length < 3) return 'Student';
+      return name[0] + '***' + name[name.length - 1];
+    }
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._tTimer);
+      window._tTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function loginManual() {
+      const name = document.getElementById('auth-name').value.trim();
+      const email = document.getElementById('auth-email').value.trim();
+      const pass = document.getElementById('auth-pass').value.trim();
+      if (!name || !email.includes('@') || !pass) return toast('Enter name, valid college email & password');
+      startSession({ name, email });
+    }
+    function quickDemoLogin(name, email) { startSession({ name, email }); }
+    function startSession(user) {
+      currentUser = user;
+      try { localStorage.setItem('smartfind_user', JSON.stringify(user)); } catch (e) {}
+      document.getElementById('auth-view').classList.add('hidden');
+      document.getElementById('app-view').classList.remove('hidden');
+      document.getElementById('hdr-user').textContent = user.name;
+      renderAll();
+      toast('Welcome, ' + user.name + '!');
+    }
+    function switchDemoUser() {
+      if (!currentUser) return;
+      if (currentUser.email === 'sahil.aiml@college.edu') {
+        startSession({ name: 'Ananya (Finder)', email: 'ananya.cse@college.edu' });
+      } else {
+        startSession({ name: 'Sahil', email: 'sahil.aiml@college.edu' });
+      }
+    }
+    function logout() {
+      stopCamera();
+      currentUser = null;
+      try { localStorage.removeItem('smartfind_user'); } catch (e) {}
+      document.getElementById('app-view').classList.add('hidden');
+      document.getElementById('auth-view').classList.remove('hidden');
+    }
+    function resetDemoData() {
+      saveDB(JSON.parse(JSON.stringify(DEFAULT_DB)));
+      renderAll();
+      toast('Demo data restored!');
+    }
+
+    function goTab(tab) {
+      if (tab !== 'scan') stopCamera();
+      ['home','add','scan','board','alerts'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      renderAll();
+    }
+
+    function renderAll() {
+      if (!currentUser) return;
+      const db = loadDB();
+      const myItems = db.items.filter(i => i.ownerEmail === currentUser.email);
+      const myAlerts = db.alerts.filter(a => a.ownerEmail === currentUser.email && !a.resolved);
+      const returnedCount = myItems.filter(i => i.status === 'Returned').length;
+
+      document.getElementById('st-items').textContent = myItems.length;
+      document.getElementById('st-alerts').textContent = myAlerts.length;
+      document.getElementById('st-returned').textContent = returnedCount;
+
+      const badge = document.getElementById('nav-badge');
+      badge.textContent = myAlerts.length;
+      badge.classList.toggle('hidden', myAlerts.length === 0);
+
+      renderMyItems(myItems);
+      renderQuickDemoTags(db.items);
+      renderBoard(db.reports);
+      renderAlerts(db);
+    }
+
+    function statusBadge(st) {
+      if (st === 'Lost') return '<span class="tag-badge b-lost">Lost</span>';
+      if (st === 'Found Alert') return '<span class="tag-badge b-found">Found Alert</span>';
+      return '<span class="tag-badge b-safe">' + esc(st) + '</span>';
+    }
+
+    function renderMyItems(items) {
+      const box = document.getElementById('my-items-list');
+      if (!items.length) {
+        box.innerHTML = '<p style="font-size:13px;color:var(--muted);padding:10px 0;">No items registered yet. Tap "Add Item &amp; QR" to create your first tag!</p>';
+        return;
+      }
+      box.innerHTML = items.map(it => `
+        <div class="item-row">
+          <div class="row-top">
+            <span class="item-title">${esc(it.name)} <small style="color:var(--muted);font-weight:500;">(${esc(it.id)})</small></span>
+            ${statusBadge(it.status)}
+          </div>
+          <div class="item-meta">${esc(it.category)} • ${esc(it.desc)}</div>
+          <div class="row-actions">
+            <button class="btn btn-soft btn-sm" onclick="showQRFor('${esc(it.id)}')">Show QR Tag</button>
+            <button class="btn btn-outline btn-sm" onclick="toggleItemLost('${esc(it.id)}')">${it.status === 'Lost' ? 'Mark Safe' : 'Mark Lost'}</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function toggleItemLost(id) {
+      const db = loadDB();
+      const it = db.items.find(x => x.id === id);
+      if (!it) return;
+      it.status = (it.status === 'Lost') ? 'Safe' : 'Lost';
+      saveDB(db);
+      renderAll();
+      toast(it.name + ' marked as ' + it.status);
+    }
+
+    function registerItem() {
+      const name = document.getElementById('item-name').value.trim();
+      const cat = document.getElementById('item-cat').value;
+      const desc = document.getElementById('item-desc').value.trim();
+      const vq = document.getElementById('item-vq').value.trim() || 'Describe unique mark on item';
+      const va = document.getElementById('item-va').value.trim() || 'Verified by owner';
+      if (!name || !desc) return toast('Please enter item name and description');
+
+      const db = loadDB();
+      const id = 'SF-' + Math.floor(1000 + Math.random() * 9000);
+      const item = {
+        id, name, category: cat, desc,
+        ownerName: currentUser.name, ownerEmail: currentUser.email,
+        vq, va, status: 'Safe'
+      };
+      db.items.unshift(item);
+      saveDB(db);
+
+      document.getElementById('item-name').value = '';
+      document.getElementById('item-desc').value = '';
+      document.getElementById('item-vq').value = '';
+      document.getElementById('item-va').value = '';
+
+      drawQRCard(item);
+      renderAll();
+      toast('Registered! QR Tag ' + id + ' created.');
+    }
+
+    function showQRFor(id) {
+      const db = loadDB();
+      const item = db.items.find(x => x.id === id);
+      if (!item) return;
+      goTab('add');
+      drawQRCard(item);
+    }
+
+    function getQrPayload(id) {
+      if (location.protocol.startsWith('http')) {
+        return location.href.split('?')[0] + '?tag=' + encodeURIComponent(id);
+      }
+      return 'SMARTFIND:' + id;
+    }
+
+    function drawQRCard(item) {
+      activeQrItem = item;
+      const card = document.getElementById('qr-preview-card');
+      const box = document.getElementById('qr-render');
+      card.classList.remove('hidden');
+      document.getElementById('qr-item-label').textContent = item.name + ' • Tag ID: ' + item.id;
+      box.innerHTML = '';
+
+      if (typeof QRCode === 'undefined') {
+        box.innerHTML = '<div style="padding:14px;border:1px solid #ccc;font-size:12px;">Tag ID: <b>' + esc(item.id) + '</b><br>(Connect to internet to render QR image)</div>';
+        return;
+      }
+      new QRCode(box, {
+        text: getQrPayload(item.id),
+        width: 180, height: 180,
+        colorDark: '#1e1b4b', colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.H
+      });
+    }
+
+    function downloadQR() {
+      if (!activeQrItem) return;
+      const srcCanvas = document.querySelector('#qr-render canvas');
+      const srcImg = document.querySelector('#qr-render img');
+      const out = document.createElement('canvas');
+      out.width = 240; out.height = 290;
+      const ctx = out.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, out.width, out.height);
+      ctx.fillStyle = '#3730a3';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('SmartFind Tag: ' + activeQrItem.id, 120, 26);
+
+      const drawAndSave = (source) => {
+        ctx.drawImage(source, 30, 42, 180, 180);
+        ctx.fillStyle = '#111827';
+        ctx.font = '13px sans-serif';
+        ctx.fillText(activeQrItem.name.slice(0, 26), 120, 248);
+        ctx.fillStyle = '#6b7280';
+        ctx.font = '11px sans-serif';
+        ctx.fillText('Scan to notify owner safely', 120, 270);
+        const a = document.createElement('a');
+        a.download = 'SmartFind-' + activeQrItem.id + '.png';
+        a.href = out.toDataURL('image/png');
+        a.click();
+      };
+      if (srcCanvas) drawAndSave(srcCanvas);
+      else if (srcImg) drawAndSave(srcImg);
+      else toast('QR image not ready yet');
+    }
+
+    function simulateScanCurrent() {
+      if (!activeQrItem) return;
+      goTab('scan');
+      lookupTag(activeQrItem.id);
+    }
+
+    function renderQuickDemoTags(items) {
+      const box = document.getElementById('quick-demo-tags');
+      box.innerHTML = items.slice(0, 4).map(it =>
+        `<button class="btn btn-soft btn-sm" onclick="lookupTag('${esc(it.id)}')">Demo Scan: ${esc(it.id)}</button>`
+      ).join('');
+    }
+
+    function parseTagText(raw) {
+      raw = String(raw || '').trim();
+      const qMatch = raw.match(/[?&]tag=([A-Za-z0-9\-]+)/);
+      if (qMatch) return qMatch[1].toUpperCase();
+      if (raw.toUpperCase().startsWith('SMARTFIND:')) return raw.split(':')[1].trim().toUpperCase();
+      return raw.toUpperCase();
+    }
+
+    function startCamera() {
+      if (typeof Html5Qrcode === 'undefined') return toast('Scanner library requires internet connection');
+      if (!html5Qr) html5Qr = new Html5Qrcode('camera-box');
+      html5Qr.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        (decodedText) => {
+          stopCamera();
+          lookupTag(decodedText);
+        }
+      ).then(() => {
+        isScanning = true;
+        document.getElementById('btn-cam-start').classList.add('hidden');
+        document.getElementById('btn-cam-stop').classList.remove('hidden');
+      }).catch(() => {
+        toast('Camera needs HTTPS (like GitHub Pages) or use Upload QR / Demo Scan!');
+      });
+    }
+
+    function stopCamera() {
+      if (html5Qr && isScanning) {
+        isScanning = false;
+        html5Qr.stop().then(() => html5Qr.clear()).catch(() => {});
+      }
+      document.getElementById('btn-cam-start').classList.remove('hidden');
+      document.getElementById('btn-cam-stop').classList.add('hidden');
+    }
+
+    function scanQrImage(input) {
+      const file = input.files[0];
+      if (!file) return;
+      if (typeof Html5Qrcode === 'undefined') return toast('Requires internet to decode QR image');
+      stopCamera();
+      const scanner = new Html5Qrcode('camera-box');
+      scanner.scanFile(file, false)
+        .then(txt => { scanner.clear(); lookupTag(txt); })
+        .catch(() => toast('Could not read a QR code from that image'));
+      input.value = '';
+    }
+
+    function lookupTag(rawInput) {
+      const id = parseTagText(rawInput);
+      if (!id) return toast('Enter or scan a Tag ID');
+      const db = loadDB();
+      const item = db.items.find(x => x.id.toUpperCase() === id);
+      const card = document.getElementById('scan-result-card');
+      card.classList.remove('hidden');
+
+      if (!item) {
+        card.innerHTML = `<h3>❌ Unregistered Tag (${esc(id)})</h3><p style="font-size:13px;color:var(--muted);">No SmartFind item matches this QR code.</p>`;
+        return;
+      }
+
+      card.innerHTML = `
+        <div class="row-top">
+          <h3>✅ Item Identified!</h3>
+          ${statusBadge(item.status)}
+        </div>
+        <div style="background:var(--primary-soft);padding:10px;border-radius:10px;margin:8px 0;">
+          <div class="item-title">${esc(item.name)} (${esc(item.id)})</div>
+          <div class="item-meta">Category: ${esc(item.category)}</div>
+          <div class="item-meta">Description: ${esc(item.desc)}</div>
+          <div class="item-meta" style="color:var(--primary-dark);font-weight:600;margin-top:4px;">Owner: ${esc(maskName(item.ownerName))} (Phone &amp; Email Hidden 🔒)</div>
+        </div>
+        <label>Where did you find it? *</label>
+        <input id="fnd-loc" type="text" placeholder="e.g., Main Canteen Table 4 / Library" />
+        <label>Safe Handover / Message *</label>
+        <textarea id="fnd-msg" placeholder="e.g., Dropped it at CSE Dept Office, collect before 5 PM"></textarea>
+        <button class="btn btn-success mt-8" onclick="notifyOwner('${esc(item.id)}')">📩 Notify Owner Privately</button>
+      `;
+    }
+
+    function notifyOwner(itemId) {
+      const loc = document.getElementById('fnd-loc').value.trim();
+      const msg = document.getElementById('fnd-msg').value.trim();
+      if (!loc || !msg) return toast('Enter found location and message');
+
+      const db = loadDB();
+      const item = db.items.find(x => x.id === itemId);
+      if (!item) return;
+
+      item.status = 'Found Alert';
+      db.alerts.unshift({
+        id: 'AL-' + Date.now(),
+        itemId: item.id,
+        itemName: item.name,
+        ownerEmail: item.ownerEmail,
+        finderName: currentUser.name,
+        location: loc,
+        message: msg,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        resolved: false
+      });
+      saveDB(db);
+      document.getElementById('scan-result-card').classList.add('hidden');
+      renderAll();
+      toast('Owner notified privately! Switch user to Sahil to view Alert.');
+    }
+
+    function renderAlerts(db) {
+      const box = document.getElementById('alerts-list');
+      const myAlerts = db.alerts.filter(a => a.ownerEmail === currentUser.email);
+      if (!myAlerts.length) {
+        box.innerHTML = '<p style="font-size:13px;color:var(--muted);">No notifications yet. Try scanning one of your QR tags as Ananya!</p>';
+        return;
+      }
+      box.innerHTML = myAlerts.map(al => {
+        const item = db.items.find(i => i.id === al.itemId) || {};
+        return `
+          <div class="item-row">
+            <div class="row-top">
+              <span class="item-title">🔔 ${esc(al.itemName)} (${esc(al.itemId)})</span>
+              <span class="tag-badge ${al.resolved ? 'b-safe' : 'b-found'}">${al.resolved ? 'Returned' : 'Action Needed'}</span>
+            </div>
+            <div class="item-meta">Found by: <b>${esc(al.finderName)}</b> at <b>${esc(al.location)}</b> (${esc(al.time)})</div>
+            <div style="font-size:13px;margin:6px 0;background:#f9fafb;padding:8px;border-radius:8px;">"${esc(al.message)}"</div>
+            <div style="font-size:12px;color:var(--primary-dark);margin-bottom:6px;">
+              🔐 Verification Check: <i>${esc(item.vq || '')}</i> → Answer: <b>${esc(item.va || '')}</b>
+            </div>
+            ${al.resolved ? '' : `<button class="btn btn-success btn-sm" onclick="verifyAndReturn('${esc(al.id)}')">✔ Verify &amp; Mark Returned</button>`}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function verifyAndReturn(alertId) {
+      const db = loadDB();
+      const al = db.alerts.find(a => a.id === alertId);
+      if (!al) return;
+      al.resolved = true;
+      const it = db.items.find(i => i.id === al.itemId);
+      if (it) it.status = 'Returned';
+      saveDB(db);
+      renderAll();
+      toast('Item verified and marked as Returned!');
+    }
+
+    function setReportType(t) {
+      reportType = t;
+      document.getElementById('rep-type-lost').classList.toggle('active', t === 'Lost');
+      document.getElementById('rep-type-found').classList.toggle('active', t === 'Found');
+    }
+
+    function submitReport() {
+      const title = document.getElementById('rep-title').value.trim();
+      const desc = document.getElementById('rep-desc').value.trim();
+      if (!title || !desc) return toast('Enter title and location/details');
+      const db = loadDB();
+      db.reports.unshift({
+        id: 'R-' + Date.now(),
+        type: reportType,
+        title, desc,
+        user: currentUser.name,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      });
+      saveDB(db);
+      document.getElementById('rep-title').value = '';
+      document.getElementById('rep-desc').value = '';
+      renderAll();
+      toast(reportType + ' report posted! AI checked for matches.');
+    }
+
+    function filterBoard(f, btn) {
+      boardFilter = f;
+      btn.parentElement.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderBoard(loadDB().reports);
+    }
+
+    const STOP = new Set(['the','a','an','in','on','at','near','with','and','or','is','of','to','my','i','for','from','has','have']);
+    function tokenize(text) {
+      return new Set(text.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 1 && !STOP.has(w)));
+    }
+    function similarityScore(r1, r2) {
+      const s1 = tokenize(r1.title + ' ' + r1.desc);
+      const s2 = tokenize(r2.title + ' ' + r2.desc);
+      if (!s1.size || !s2.size) return 0;
+      let inter = 0;
+      s1.forEach(w => { if (s2.has(w)) inter++; });
+      const union = new Set([...s1, ...s2]).size;
+      return Math.round((inter / union) * 100);
+    }
+
+    function renderBoard(reports) {
+      const lost = reports.filter(r => r.type === 'Lost');
+      const found = reports.filter(r => r.type === 'Found');
+      const matches = [];
+      lost.forEach(l => found.forEach(f => {
+        const score = similarityScore(l, f);
+        if (score >= 25) matches.push({ l, f, score });
+      }));
+      matches.sort((a, b) => b.score - a.score);
+
+      const aiBox = document.getElementById('ai-matches-box');
+      if (matches.length) {
+        const top = matches[0];
+        aiBox.classList.remove('hidden');
+        aiBox.innerHTML = `
+          <div class="row-top">
+            <strong style="font-size:13px;color:var(--primary-dark);">🤖 AI Smart Match Found!</strong>
+            <span class="tag-badge b-ai">${top.score}% Match</span>
+          </div>
+          <p style="font-size:12px;margin-top:4px;">
+            <b>Lost:</b> ${esc(top.l.title)} (${esc(top.l.user)})<br>
+            <b>Found:</b> ${esc(top.f.title)} (${esc(top.f.user)})
+          </p>
+        `;
+      } else {
+        aiBox.classList.add('hidden');
+      }
+
+      const shown = boardFilter === 'All' ? reports : reports.filter(r => r.type === boardFilter);
+      const list = document.getElementById('board-list');
+      list.innerHTML = shown.length ? shown.map(r => `
+        <div class="item-row">
+          <div class="row-top">
+            <span class="item-title">${esc(r.title)}</span>
+            <span class="tag-badge ${r.type === 'Lost' ? 'b-lost' : 'b-found'}">${esc(r.type)}</span>
+          </div>
+          <div class="item-meta">${esc(r.desc)}</div>
+          <div class="item-meta">Posted by ${esc(maskName(r.user))} • ${esc(r.time)}</div>
+        </div>
+      `).join('') : '<p style="font-size:13px;color:var(--muted);">No reports in this category.</p>';
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const saved = localStorage.getItem('smartfind_user');
+        if (saved) startSession(JSON.parse(saved));
+      } catch (e) {}
+      const params = new URLSearchParams(location.search);
+      const tag = params.get('tag');
+      if (tag) {
+        if (!currentUser) quickDemoLogin('Campus Finder', 'finder@college.edu');
+        goTab('scan');
+        lookupTag(tag);
+      }
+    });
+  </script>
+</body>
+</html>
